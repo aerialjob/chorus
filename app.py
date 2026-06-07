@@ -10,11 +10,16 @@ AGGREGATOR_SYSTEM = (
     "simply copy any one response. Do not mention that you were given candidates."
 )
 
-def call_gemini(model, prompt, api_key, system=None):
+def call_gemini(model, prompt, api_key, system=None, use_search=True):
     from google import genai
     from google.genai import types
     client = genai.Client(api_key=api_key)
-    config = types.GenerateContentConfig(system_instruction=system) if system else None
+    config_kwargs = {}
+    if system:
+        config_kwargs["system_instruction"] = system
+    if use_search:
+        config_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+    config = types.GenerateContentConfig(**config_kwargs) if config_kwargs else None
     resp = client.models.generate_content(model=model, contents=prompt, config=config)
     return resp.text
 
@@ -88,7 +93,7 @@ def ask():
     )
     agg_prompt = f"User prompt:\n{prompt}\n\n{combined}"
     try:
-        final = call_gemini("gemini-2.5-flash", agg_prompt, gemini_key, system=AGGREGATOR_SYSTEM)
+        final = call_gemini("gemini-2.5-flash", agg_prompt, gemini_key, system=AGGREGATOR_SYSTEM, use_search=False)
         aggregator = "Gemini 2.5 Flash"
     except Exception:
         final = proposals[0]["text"]
